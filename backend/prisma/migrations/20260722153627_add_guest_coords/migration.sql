@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Order" ADD COLUMN     "guestLat" DOUBLE PRECISION,
+ADD COLUMN     "guestLng" DOUBLE PRECISION;

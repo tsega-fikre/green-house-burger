@@ -1,0 +1,12 @@
+node_modules/
+.env
+dist/
+uploads/
+*.log
+.DS_Store
+Thumbs.db
+prisma/migrations/
+
+# Environment files and secrets
+.env*
+!.env.example

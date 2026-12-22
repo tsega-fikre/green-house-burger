@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  WAITER
+  KITCHEN
+  DRIVER
+  CUSTOMER
+}
+
+enum OrderType {
+  DINE_IN
+  DELIVERY
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  CONFIRMED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  WAITING_FOR_PAYMENT_VERIFICATION
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  phone     String?
+  password  String
+  role      Role
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Waiter relations
+  assignedTables  Table[]        @relation("WaiterTables")
+  waiterOrders    Order[]        @relation("WaiterOrders")
+  waiterRatings   Rating[]       @relation("WaiterRatings")
+
+  // Driver relations
+  driverOrders    Order[]        @relation("DriverOrders")
+
+  // Customer relations
+  customerOrders  Order[]        @relation("CustomerOrders")
+  ratings         Rating[]       @relation("CustomerRatings")
+}
+
+model Category {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  image     String?
+  isActive  Boolean    @default(true)
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  menuItems MenuItem[]
+}
+
+model MenuItem {
+  id          String      @id @default(uuid())
+  name        String
+  description String?
+  price       Float
+  image       String?
+  isAvailable Boolean     @default(true)
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+}
+
+model Table {
+  id        String      @id @default(uuid())
+  number    Int         @unique
+  capacity  Int         @default(4)
+  status    TableStatus @default(AVAILABLE)
+  qrCode    String?
+  qrToken   String?     @unique
+  tableCode String?     @unique  // e.g. "GH90" – manual entry backup
+  waiterId  String?
+  waiter    User?       @relation("WaiterTables", fields: [waiterId], references: [id])
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  orders    Order[]
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  orderNumber     String      @unique
+  type            OrderType
+  status          OrderStatus @default(PENDING)
+  customerId      String?
+  customer        User?       @relation("CustomerOrders", fields: [customerId], references: [id])
+  guestName       String?
+  guestPhone      String?
+  guestAddress    String?
+  guestLat        Float?
+  guestLng        Float?
+  tableId         String?
+  table           Table?      @relation(fields: [tableId], references: [id])
+  waiterId        String?
+  waiter          User?       @relation("WaiterOrders", fields: [waiterId], references: [id])
+  driverId        String?
+  driver          User?       @relation("DriverOrders", fields: [driverId], references: [id])
+  subtotal        Float
+  deliveryFee     Float?      @default(0)
+  bookingFee      Float?      @default(0)
+  totalAmount     Float
+  specialNotes    String?
+
+  // Payment fields (delivery)
+  paymentMethod       String?
+  transactionId       String?
+  receiptScreenshot   String?
+  paymentVerified     Boolean   @default(false)
+  paymentVerifiedAt   DateTime?
+
+  // Delivery proof
+  deliveryPhoto       String?
+
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  orderItems      OrderItem[]
+  rating          Rating?
+}
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id])
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  quantity   Int
+  unitPrice  Float
+  subtotal   Float
+  notes      String?
+  createdAt  DateTime @default(now())
+}
+
+model Rating {
+  id           String   @id @default(uuid())
+  orderId      String   @unique
+  order        Order    @relation(fields: [orderId], references: [id])
+  customerId   String
+  customer     User     @relation("CustomerRatings", fields: [customerId], references: [id])
+  waiterId     String?
+  waiter       User?    @relation("WaiterRatings", fields: [waiterId], references: [id])
+  foodRating      Int
+  waiterRating    Int?
+  deliveryRating  Int?
+  restRating      Int
+  review          String?
+  isAnonymous     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model RestaurantSettings {
+  id              String  @id @default(uuid())
+  name            String  @default("Green House Burger")
+  logo            String?
+  phone           String?
+  address         String?
+  deliveryFee     Float   @default(50)
+  bookingFeeType  String  @default("fixed")
+  bookingFeeValue Float   @default(100)
+  mobileMoneyNumber String?
+  bankAccount     String?
+  bankName        String?
+  updatedAt       DateTime @updatedAt
+}
